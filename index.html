@@ -1,0 +1,1546 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>GLAFRAPPE42</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<!-- Firebase SDK Compat (Firestore + App) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<style>
+:root {
+    --bg-dark: #030a05;
+    --slime-neon: #22c55e;
+    --slime-bright: #4ade80;
+    --slime-acid: #a3e635;
+    --slime-dark: #14532d;
+    --hud-border: rgba(74, 222, 128, 0.45);
+    --hud-glass: rgba(6, 20, 10, 0.84);
+    --text-main: #ecfdf5;
+    --text-muted: #86efac;
+    --slime-gradient: linear-gradient(135deg, #15803d 0%, #22c55e 50%, #a3e635 100%);
+    --slime-3d-shadow: 
+        0 10px 25px rgba(34, 197, 94, 0.4),
+        inset 0 3px 6px rgba(255, 255, 255, 0.45),
+        inset 0 -4px 8px rgba(5, 46, 22, 0.85);
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+
+body {
+    margin:0; width:100%; overflow-x:hidden;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior: none;
+    position: relative;
+}
+
+/* =========================================================================
+   🎬 INTRO STYLÉE 3D GLUANTE AU LANCEMENT
+   ========================================================================= */
+#introScreen {
+    position: fixed; inset: 0; z-index: 99999;
+    background: radial-gradient(circle at center, #071f0e 0%, #020804 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    overflow: hidden;
+    transition: opacity 0.7s cubic-bezier(0.4, 0, 0.2, 1), transform 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#introScreen.hide { opacity: 0; transform: scale(1.12); pointer-events: none; }
+
+.intro-slime-top {
+    position: absolute; top: -20px; left: 0; width: 100%; height: 140px;
+    filter: url(#gooey-filter); pointer-events: none;
+}
+.intro-slime-bar {
+    width: 100%; height: 55px;
+    background: linear-gradient(180deg, #a3e635 0%, #22c55e 60%, #15803d 100%);
+    box-shadow: inset 0 -6px 12px rgba(0,0,0,0.5);
+}
+.intro-drip {
+    position: absolute; top: 35px; width: 28px; height: 70px;
+    background: radial-gradient(circle at 35% 30%, #bef264, #22c55e 60%, #14532d 100%);
+    border-radius: 50px;
+    animation: introDripAnim 2.2s ease-in-out infinite alternate;
+}
+.intro-drip:nth-child(2) { left: 8%; height: 95px; width: 32px; animation-delay: 0.1s; }
+.intro-drip:nth-child(3) { left: 24%; height: 65px; width: 24px; animation-delay: 0.4s; }
+.intro-drip:nth-child(4) { left: 45%; height: 115px; width: 36px; animation-delay: 0.2s; }
+.intro-drip:nth-child(5) { left: 68%; height: 80px; width: 28px; animation-delay: 0.5s; }
+.intro-drip:nth-child(6) { left: 86%; height: 100px; width: 30px; animation-delay: 0.3s; }
+
+@keyframes introDripAnim {
+    0% { transform: translateY(0) scaleY(0.9); }
+    100% { transform: translateY(28px) scaleY(1.25); }
+}
+
+.intro-logo-box {
+    position: relative; display: flex; flex-direction: column; align-items: center;
+    animation: jellyPop 1.1s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+.intro-glow-ring {
+    position: absolute; width: 170px; height: 170px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(74, 222, 128, 0.45) 0%, transparent 70%);
+    filter: blur(12px);
+}
+.intro-logo-box img {
+    width: 140px; height: 140px; object-fit: cover; border-radius: 28px; position: relative; z-index: 2;
+    border: 2px solid #a3e635; box-shadow: 0 12px 30px rgba(34, 197, 94, 0.8);
+}
+.intro-title {
+    margin-top: 18px; font-size: 28px; font-weight: 900; letter-spacing: 3px; text-transform: uppercase;
+    background: linear-gradient(180deg, #ffffff 10%, #a3e635 55%, #22c55e 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 12px rgba(34, 197, 94, 0.6));
+}
+.intro-loader {
+    margin-top: 22px; width: 180px; height: 8px; border-radius: 20px;
+    background: rgba(20, 83, 45, 0.6); border: 1px solid rgba(163, 230, 53, 0.4);
+    overflow: hidden; box-shadow: inset 0 2px 4px rgba(0,0,0,0.8);
+}
+.intro-loader-bar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #16a34a, #a3e635);
+    box-shadow: 0 0 12px #a3e635; border-radius: 20px;
+    animation: loadBar 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes jellyPop {
+    0% { opacity: 0; transform: scale(0.3, 1.4); }
+    45% { opacity: 1; transform: scale(1.18, 0.85); }
+    70% { transform: scale(0.93, 1.08); }
+    100% { opacity: 1; transform: scale(1, 1); }
+}
+@keyframes loadBar { 0% { width: 0%; } 100% { width: 100%; } }
+
+/* =========================================================================
+   🧪 FOND 3D TOXIQUE & BULLES GLUANTES
+   ========================================================================= */
+.bg-slime-grid {
+    position: fixed; inset: 0; z-index: -3; pointer-events: none;
+    background: 
+        radial-gradient(circle at 50% 15%, rgba(34, 197, 94, 0.22) 0%, transparent 55%),
+        radial-gradient(circle at 80% 85%, rgba(163, 230, 53, 0.14) 0%, transparent 50%),
+        linear-gradient(rgba(34, 197, 94, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(34, 197, 94, 0.06) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+    animation: pulseMap 9s ease-in-out infinite alternate;
+}
+@keyframes pulseMap { 0% { transform: scale(1); opacity: 0.75; } 100% { transform: scale(1.04); opacity: 1; } }
+
+.radar-scan { position: fixed; inset: 0; z-index: -2; pointer-events: none; overflow: hidden; opacity: 0.25; }
+.radar-scan::after {
+    content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+    background: conic-gradient(from 0deg at 50% 50%, transparent 0deg, rgba(74, 222, 128, 0.22) 360deg);
+    animation: rotateRadar 9s linear infinite;
+}
+@keyframes rotateRadar { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+.particles { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.particle {
+    position: absolute; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #ecfccb 0%, #4ade80 45%, #15803d 100%);
+    box-shadow: 0 0 12px rgba(74, 222, 128, 0.8), inset 0 2px 3px rgba(255,255,255,0.8);
+    animation: floatSlimeBubble 7s ease-in-out infinite;
+}
+@keyframes floatSlimeBubble {
+    0% { transform: translateY(105vh) scale(0.4); opacity: 0; }
+    25% { opacity: 0.9; }
+    50% { transform: translateY(50vh) translateX(12px) scale(1.05); }
+    75% { opacity: 0.85; }
+    100% { transform: translateY(-10vh) translateX(-10px) scale(0.7); opacity: 0; }
+}
+
+.app { max-width: 800px; width: 100%; overflow-x: hidden; margin: auto; padding: 14px 14px 115px; position: relative; z-index: 2; }
+
+button, input, textarea { font: inherit; color: inherit; outline: none; }
+button { cursor: pointer; border: 0; }
+
+/* Notifications HUD Gluantes */
+#toasts { position: fixed; top: 15px; left: 50%; transform: translateX(-50%); z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.toast {
+    background: var(--slime-gradient); color: #022c22;
+    box-shadow: var(--slime-3d-shadow);
+    padding: 12px 22px; border-radius: 22px; font-size: 13px; font-weight: 900;
+    opacity: 0; transform: translateY(-20px) scale(0.9);
+    transition: 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    display: flex; align-items: center; gap: 8px;
+    border: 1.5px solid #bef264; text-transform: uppercase; letter-spacing: 0.8px;
+}
+.toast.show { opacity: 1; transform: translateY(0) scale(1); }
+
+/* Glassmétrie + Effet 3D Gluant */
+.hud-glass {
+    background: var(--hud-glass);
+    border: 1px solid var(--hud-border);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75), inset 0 1px 1px rgba(190, 242, 100, 0.25);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+}
+
+/* HEADER AVEC COULURES DE SLIME 3D */
+.top {
+    position: sticky; top: 10px; z-index: 20; height: 66px; border-radius: 22px; padding: 8px 16px;
+    display: flex; align-items: center; gap: 12px;
+    border: 1.5px solid rgba(163, 230, 53, 0.5);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8), inset 0 2px 5px rgba(190, 242, 100, 0.3);
+}
+.header-slime-drips {
+    position: absolute; bottom: -16px; left: 18px; right: 18px; height: 22px;
+    pointer-events: none; filter: url(#gooey-filter); z-index: 21;
+}
+.header-slime-drips span {
+    position: absolute; top: -6px;
+    background: radial-gradient(circle at 35% 30%, #bef264, #22c55e 65%, #14532d 100%);
+    border-radius: 20px; box-shadow: inset 0 2px 3px rgba(255,255,255,0.7);
+    animation: dripPulse 3.5s ease-in-out infinite alternate;
+}
+.header-slime-drips span:nth-child(1) { left: 6%; width: 14px; height: 22px; animation-delay: 0s; }
+.header-slime-drips span:nth-child(2) { left: 11%; width: 9px; height: 14px; animation-delay: 0.7s; }
+.header-slime-drips span:nth-child(3) { right: 18%; width: 16px; height: 25px; animation-delay: 0.3s; }
+.header-slime-drips span:nth-child(4) { right: 12%; width: 10px; height: 15px; animation-delay: 1.1s; }
+@keyframes dripPulse { 0% { transform: scaleY(0.85); } 100% { transform: scaleY(1.22); } }
+
+.brand { display: flex; align-items: center; gap: 12px; cursor: pointer; user-select: none; }
+.brand img {
+    width: 44px; height: 44px; object-fit: cover; border-radius: 14px;
+    border: 1.5px solid var(--slime-acid); box-shadow: 0 0 15px rgba(74, 222, 128, 0.5);
+    transition: transform 0.15s;
+}
+.brand:active img { transform: scale(0.92); }
+.brand b {
+    font-size: 16px; letter-spacing: 1.2px; text-transform: uppercase; color: #fff;
+    text-shadow: 0 0 12px rgba(74, 222, 128, 0.7);
+}
+.brand small {
+    display: block; color: var(--slime-acid); font-size: 9px;
+    text-transform: uppercase; letter-spacing: 1.5px; font-weight: 900;
+}
+.spacer { flex: 1; }
+
+/* Pages */
+.page { display: none; animation: in .35s ease; }
+.page.on { display: block; }
+@keyframes in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Accueil */
+.home-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 75vh; gap: 26px; text-align: center; }
+.logo-animated-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+.logo-slime-aura {
+    position: absolute; width: 165px; height: 165px; border-radius: 45% 55% 60% 40% / 50% 40% 60% 50%;
+    background: radial-gradient(circle, rgba(74, 222, 128, 0.45) 0%, rgba(20, 83, 45, 0) 72%);
+    animation: morphBlob 5s ease-in-out infinite alternate; z-index: 0;
+}
+@keyframes morphBlob {
+    0% { border-radius: 45% 55% 60% 40% / 50% 40% 60% 50%; transform: scale(0.95) rotate(0deg); }
+    100% { border-radius: 60% 40% 45% 55% / 40% 60% 50% 50%; transform: scale(1.12) rotate(25deg); }
+}
+.logo-animated-wrap img {
+    width: 140px; height: 140px; object-fit: cover; border-radius: 30px; position: relative; z-index: 1;
+    border: 2px solid var(--slime-acid); box-shadow: 0 0 28px rgba(74, 222, 128, 0.8);
+    animation: floatLogo 3s ease-in-out infinite alternate;
+}
+@keyframes floatLogo {
+    0% { transform: translateY(0) scale(1); box-shadow: 0 0 18px rgba(163, 230, 53, 0.6); }
+    100% { transform: translateY(-10px) scale(1.05, 0.97); box-shadow: 0 0 36px rgba(34, 197, 94, 0.95); }
+}
+.home-title-box h1 {
+    font-size: 28px; margin: 0 0 6px; letter-spacing: 2.5px; text-transform: uppercase; font-weight: 900;
+    background: linear-gradient(180deg, #ffffff 20%, #bef264 60%, #22c55e 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 14px rgba(34, 197, 94, 0.6));
+}
+.home-title-box p { font-size: 12px; color: var(--slime-acid); text-transform: uppercase; letter-spacing: 2px; margin: 0; font-weight: 800; }
+
+.cta-big {
+    font-size: 14px; padding: 17px 38px; border-radius: 24px;
+    background: var(--slime-gradient); color: #022c22;
+    font-weight: 900; box-shadow: var(--slime-3d-shadow);
+    text-transform: uppercase; letter-spacing: 1.5px;
+    display: flex; align-items: center; gap: 10px;
+    border: 1.5px solid #d9f99d; transition: 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative; overflow: hidden;
+}
+.cta-big::after {
+    content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+    background: linear-gradient(to right, transparent, rgba(255,255,255,0.5), transparent);
+    transform: rotate(45deg) translateX(-100%); animation: shineBtn 3s infinite;
+}
+@keyframes shineBtn { 0% { transform: rotate(45deg) translateX(-100%); } 100% { transform: rotate(45deg) translateX(100%); } }
+.cta-big:active { transform: scale(0.95, 1.04); }
+
+.designer-capsule {
+    display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 16px;
+    background: rgba(34, 197, 94, 0.16); border: 1px solid var(--slime-bright); color: #fff;
+    text-decoration: none; font-size: 11px; font-weight: 800; letter-spacing: 1px;
+    box-shadow: 0 4px 15px rgba(34, 197, 94, 0.25), inset 0 1px 2px rgba(255,255,255,0.2);
+    transition: 0.3s; margin-top: 8px; text-transform: uppercase;
+}
+.verified-icon { width: 14px; height: 14px; fill: var(--slime-acid); }
+
+/* Filtres & Barre de recherche */
+.head { display: flex; justify-content: space-between; align-items: end; margin: 22px 0 10px; }
+.head h2 { margin: 0; font-size: 20px; letter-spacing: 1px; color: #fff; text-transform: uppercase; text-shadow: 0 0 10px rgba(74, 222, 128, 0.4); }
+.head p { margin: 4px 0 0; font-size: 11px; color: var(--slime-acid); text-transform: uppercase; letter-spacing: 1px; font-weight: bold; }
+
+.toolbar { display: flex; gap: 10px; margin: 12px 0; align-items: center; }
+.search { position: relative; flex: 1; }
+.search svg { position: absolute; left: 14px; top: 15px; color: var(--text-muted); }
+.search input {
+    width: 100%; height: 46px; padding: 0 15px 0 45px;
+    background: rgba(3, 18, 8, 0.75); border: 1px solid var(--hud-border);
+    border-radius: 16px; font-size: 13px; color: #fff;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
+}
+.search input:focus { border-color: var(--slime-acid); box-shadow: 0 0 14px rgba(74, 222, 128, 0.45); }
+
+.filterBtn {
+    height: 46px; min-width: 100px; border-radius: 16px;
+    background: rgba(34, 197, 94, 0.18); border: 1px solid var(--hud-border);
+    font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 12px; color: var(--text-main); text-transform: uppercase;
+}
+
+/* Grille de produits */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; width: 100%; align-items: stretch; }
+.card {
+    padding: 13px; border-radius: 28px; position: relative;
+    transition: .35s cubic-bezier(0.34, 1.56, 0.64, 1); cursor: pointer;
+    display: flex; flex-direction: column; overflow: visible; width: 100%; height: 100%;
+    background: radial-gradient(circle at 25% 15%, rgba(74, 222, 128, 0.22), rgba(5, 20, 10, 0.9) 75%);
+    border: 1.5px solid rgba(74, 222, 128, 0.45);
+    box-shadow: 0 14px 35px rgba(0,0,0,0.8), inset 0 2px 6px rgba(190, 242, 100, 0.3), inset 0 -4px 10px rgba(5, 46, 22, 0.8);
+    backdrop-filter: blur(15px);
+}
+.card::before {
+    content: ''; position: absolute; top: -4px; right: 18px; width: 22px; height: 14px;
+    background: radial-gradient(circle at 35% 30%, #ecfccb, #4ade80 60%, #15803d 100%);
+    border-radius: 0 0 14px 14px;
+    box-shadow: 0 4px 10px rgba(74, 222, 128, 0.6), inset 0 1px 2px #fff; z-index: 3;
+}
+.card:active { transform: scale(0.97); }
+
+.thumb {
+    width: 100%; aspect-ratio: 1/1; border-radius: 22px; background: #020804;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    margin-bottom: 12px; position: relative; flex-shrink: 0;
+    border: 1px solid rgba(74, 222, 128, 0.35);
+}
+.thumb img, .thumb video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+.vid-icon { position: absolute; top: 8px; right: 8px; background: rgba(2, 20, 8, 0.85); padding: 5px 7px; border-radius: 10px; color: var(--slime-acid); z-index: 2; border: 1px solid var(--hud-border); font-size: 10px; font-weight: 900; display: flex; align-items: center; gap: 4px; }
+
+.tag {
+    display: inline-block; padding: 4px 11px; border-radius: 12px;
+    background: rgba(34, 197, 94, 0.25); border: 1px solid var(--slime-bright);
+    font-size: 9px; letter-spacing: 1px; text-transform: uppercase; align-self: flex-start;
+    color: #bef264; font-weight: 900;
+}
+.card h3 { margin: 8px 0 6px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; letter-spacing: 0.5px; line-height: 1.3; font-weight: 800; color: #fff; }
+.price { font-size: 18px; font-weight: 900; margin-top: auto; color: var(--slime-acid); text-shadow: 0 2px 8px rgba(0,0,0,0.95); }
+
+/* Panier */
+.panel { padding: 18px; border-radius: 26px; margin-top: 15px; display: flex; flex-direction: column; align-items: center; background: var(--hud-glass); border: 1.5px solid var(--hud-border); }
+.cartList { display: grid; gap: 10px; width: 100%; }
+.row { display: grid; grid-template-columns: 55px 1fr auto auto; gap: 10px; align-items: center; padding: 10px; border-radius: 16px; width: 100%; background: rgba(2, 15, 6, 0.65); border: 1px solid var(--hud-border); }
+.row img, .row video { width: 55px; height: 55px; border-radius: 12px; object-fit: cover; background: #000; border: 1px solid var(--slime-bright); }
+.row h3 { margin: 0 0 3px; font-size: 12px; letter-spacing: 0.5px; font-weight: 700; }
+.total { margin-top: 16px; padding: 16px; border-radius: 16px; display: flex; justify-content: space-between; align-items: center; background: rgba(2, 15, 6, 0.75); width: 100%; border: 1px solid var(--hud-border); }
+.total span { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-weight: bold; }
+.total b { font-size: 22px; color: var(--slime-acid); }
+
+.cta-tg { background: var(--slime-gradient); color: #022c22; border: 1.5px solid #d9f99d; box-shadow: var(--slime-3d-shadow); }
+.cta {
+    width: 100%; padding: 16px; border-radius: 18px; font-weight: 900; text-align: center;
+    margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 10px;
+    text-transform: uppercase; letter-spacing: 1px; font-size: 13px; transition: 0.2s; text-decoration: none;
+}
+.cta:active { transform: scale(0.97); }
+
+/* Profil */
+.profile-wrap { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 10px 0; width: 100%; }
+.avatar-lg {
+    width: 100px; height: 100px; border-radius: 50%; background: var(--hud-glass);
+    border: 2.5px solid var(--slime-acid); padding: 4px; margin-bottom: 12px; position: relative;
+    box-shadow: 0 0 28px rgba(74, 222, 128, 0.55);
+}
+.avatar-lg img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.prof-name { margin: 0; font-size: 18px; letter-spacing: 1px; color: #fff; text-transform: uppercase; font-weight: 900; }
+.prof-id { margin: 4px 0 16px; font-size: 12px; color: var(--slime-acid); letter-spacing: 1.5px; font-weight: bold; }
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.stat-box { background: rgba(2, 15, 6, 0.65); border: 1px solid var(--hud-border); border-radius: 16px; padding: 14px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.stat-box svg { color: var(--slime-acid); }
+.stat-box span { font-size: 9px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; font-weight: bold; }
+.stat-box b { font-size: 13px; text-align: center; font-weight: 800; }
+
+/* Menu Bas HUD Gluant */
+.bottom {
+    position: fixed; z-index: 50; bottom: 12px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 4px; padding: 6px; border-radius: 22px; width: 95%; max-width: 390px;
+    justify-content: space-between; box-shadow: 0 12px 35px rgba(0,0,0,0.95);
+    background: rgba(5, 22, 10, 0.92); border: 1.5px solid var(--hud-border); backdrop-filter: blur(18px);
+}
+.nav { flex: 1; height: 48px; background: none; color: var(--text-muted); border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 8px; gap: 3px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 800; transition: 0.2s; }
+.nav.on { background: rgba(34, 197, 94, 0.25); color: #fff; border: 1px solid var(--slime-bright); text-shadow: 0 0 10px rgba(74, 222, 128, 0.8); }
+.cart {
+    width: 58px; height: 58px; border-radius: 50%; margin: -18px 4px 0;
+    background: var(--slime-gradient); color: #022c22;
+    box-shadow: 0 0 0 4px var(--bg-dark), var(--slime-3d-shadow);
+    flex: none; font-weight: bold; border: 2px solid #d9f99d;
+}
+
+/* Modals & Tiroirs */
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 90; display: none; opacity: 0; transition: 0.3s; }
+.overlay.open { display: flex; opacity: 1; place-items: center; justify-content: center; }
+.drawer {
+    position: fixed; bottom: 0; left: 0; right: 0; background: #041208;
+    border-top: 2.5px solid var(--slime-bright);
+    border-radius: 28px 28px 0 0; z-index: 100; transform: translateY(100%);
+    transition: 0.4s cubic-bezier(0.2,0.8,0.2,1);
+    padding: 20px 16px 32px; max-height: 90vh; display: flex; flex-direction: column;
+    box-shadow: 0 -10px 45px rgba(34, 197, 94, 0.25); overflow-y: auto;
+}
+.drawer.open { transform: translateY(0); }
+.drawer-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-shrink: 0; }
+.drawer-header h3 { margin: 0; font-size: 16px; letter-spacing: 1px; color: #fff; text-transform: uppercase; font-weight: 900; }
+.drawer-header button { background: rgba(34, 197, 94, 0.2); border-radius: 50%; width: 32px; height: 32px; display: grid; place-items: center; color: #fff; border: 1px solid var(--hud-border); }
+.cat-btn { padding: 13px 16px; border-radius: 14px; background: rgba(2, 15, 6, 0.65); border: 1px solid var(--hud-border); text-align: left; font-weight: 800; font-size: 13px; display: flex; justify-content: space-between; letter-spacing: 0.5px; margin-bottom: 10px; color: #fff; }
+.cat-btn.active { background: var(--slime-gradient); color: #022c22; border-color: #d9f99d; }
+
+/* Carrousel Media & Zoom */
+.media-carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; margin-bottom: 14px; border-radius: 16px; border: 1px solid var(--hud-border); padding: 4px; background: #000; height: 280px; width: 100%; flex-shrink: 0; }
+.media-carousel::-webkit-scrollbar { display: none; }
+.media-carousel .media-item { flex: 0 0 100%; width: 100%; height: 100%; scroll-snap-align: start; border-radius: 12px; object-fit: contain; background: #000; }
+
+.variants-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
+.variant-btn { padding: 12px; border-radius: 14px; border: 1px solid var(--hud-border); background: rgba(2, 15, 6, 0.65); width: 100%; text-align: center; font-size: 13px; display: flex; flex-direction: column; gap: 4px; transition: 0.2s; }
+.variant-btn span { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; font-weight: bold; }
+.variant-btn b { font-size: 15px; font-weight: 900; }
+.variant-btn.active { border-color: var(--slime-acid); background: rgba(34, 197, 94, 0.25); color: var(--slime-acid); box-shadow: 0 0 14px rgba(74, 222, 128, 0.4); }
+.variant-btn.active span { color: #fff; }
+
+.flex-row { display: flex; gap: 10px; margin: 10px 0 18px; }
+.delivery-btn { padding: 13px 10px; border-radius: 14px; border: 1px solid var(--hud-border); background: rgba(2, 15, 6, 0.65); flex: 1; text-align: center; font-weight: 800; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; letter-spacing: 0.5px; transition: 0.2s; }
+.delivery-btn.active { border-color: var(--slime-acid); background: rgba(34, 197, 94, 0.25); color: var(--slime-acid); }
+.section-title { font-size: 11px; color: var(--slime-acid); text-transform: uppercase; letter-spacing: 1.5px; margin: 0 0 8px; font-weight: 900; }
+
+#fsModal { z-index: 9999; display: none; background: rgba(0,0,0,0.96); position: fixed; inset: 0; }
+#zoomWrap { width: 100%; height: 100%; overflow: auto; display: flex; align-items: center; justify-content: center; }
+#fsImg { display: block; margin: auto; max-width: 98%; max-height: 85vh; object-fit: contain; border-radius: 12px; box-shadow: 0 20px 60px #000; }
+
+/* =========================================================================
+   🔐 PANEL ADMIN CACHÉ INTÉGRÉ
+   ========================================================================= */
+#pinPromptModal {
+    position: fixed; inset: 0; z-index: 9500;
+    background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(12px);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+}
+#pinPromptModal.open { display: flex; }
+.pin-box {
+    width: 100%; max-width: 330px; background: #05180b;
+    border: 1.5px solid var(--slime-acid); border-radius: 26px;
+    padding: 24px 20px; text-align: center;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.9), 0 0 30px rgba(34, 197, 94, 0.3);
+}
+.pin-box h3 { margin: 0 0 6px; font-size: 17px; text-transform: uppercase; color: var(--slime-acid); }
+.pin-box p { margin: 0 0 16px; font-size: 12px; color: var(--text-muted); }
+.pin-field {
+    width: 100%; height: 48px; border-radius: 14px; text-align: center;
+    font-size: 22px; font-weight: 900; letter-spacing: 8px;
+    background: rgba(2, 10, 4, 0.9); border: 1.5px solid var(--hud-border);
+    color: var(--slime-acid); margin-bottom: 14px;
+}
+
+#adminOverlay {
+    position: fixed; inset: 0; z-index: 9600;
+    background: #030a05; overflow-y: auto; display: none;
+    padding: 14px 14px 90px;
+}
+#adminOverlay.open { display: block; }
+.adm-wrap { max-width: 760px; margin: auto; }
+.adm-header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(5, 22, 10, 0.94); backdrop-filter: blur(16px);
+    border: 1.5px solid var(--slime-bright); border-radius: 20px;
+    padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.85);
+}
+.adm-header b { font-size: 15px; color: var(--slime-acid); text-transform: uppercase; letter-spacing: 1px; }
+.adm-btn {
+    background: var(--slime-gradient); color: #022c22; font-weight: 900;
+    padding: 10px 14px; border-radius: 13px; font-size: 11px;
+    text-transform: uppercase; border: 1.5px solid #d9f99d;
+    display: inline-flex; align-items: center; gap: 6px;
+}
+.adm-btn-ghost {
+    background: rgba(34, 197, 94, 0.16); color: #fff; font-weight: 800;
+    padding: 10px 13px; border-radius: 13px; font-size: 11px;
+    border: 1px solid var(--hud-border); display: inline-flex; align-items: center; gap: 6px;
+}
+.adm-btn-danger {
+    background: rgba(239, 68, 68, 0.18); color: #fca5a5; font-weight: 800;
+    padding: 9px 11px; border-radius: 12px; font-size: 12px;
+    border: 1px solid rgba(239, 68, 68, 0.45);
+}
+
+.adm-item {
+    background: rgba(6, 22, 11, 0.9); border: 1.5px solid var(--hud-border);
+    border-radius: 20px; padding: 11px; display: flex; align-items: center; gap: 11px;
+    margin-bottom: 10px;
+}
+.adm-thumb {
+    width: 58px; height: 58px; border-radius: 14px; overflow: hidden; flex-shrink: 0;
+    background: #000; border: 1px solid var(--slime-bright); position: relative;
+}
+.adm-thumb img, .adm-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.adm-info { flex: 1; min-width: 0; }
+.adm-info h4 { margin: 0 0 3px; font-size: 14px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-info small { display: block; color: var(--text-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Modal formulaire produit admin */
+#admFormModal {
+    position: fixed; inset: 0; z-index: 9700;
+    background: rgba(0, 0, 0, 0.88); backdrop-filter: blur(8px);
+    display: none; align-items: flex-end; justify-content: center;
+}
+#admFormModal.open { display: flex; }
+.adm-sheet {
+    width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto;
+    background: #041409; border-top: 2.5px solid var(--slime-acid);
+    border-radius: 26px 26px 0 0; padding: 18px 16px 32px;
+}
+.adm-grp { margin-bottom: 12px; }
+.adm-grp label { display: block; font-size: 10px; font-weight: 900; text-transform: uppercase; color: var(--slime-acid); margin-bottom: 5px; letter-spacing: 0.8px; }
+.adm-inp {
+    width: 100%; padding: 11px 13px; border-radius: 13px;
+    background: rgba(2, 12, 5, 0.9); border: 1px solid var(--hud-border);
+    color: #fff; font-size: 13px;
+}
+.adm-var-row { display: grid; grid-template-columns: 1.4fr 1fr 38px; gap: 7px; margin-bottom: 7px; }
+.adm-var-row input {
+    height: 40px; padding: 0 10px; border-radius: 11px;
+    background: rgba(2, 12, 5, 0.95); border: 1px solid var(--hud-border); font-size: 13px; font-weight: 700;
+}
+.adm-preview { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.adm-preview img, .adm-preview video { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; border: 1px solid var(--slime-bright); background: #000; }
+</style>
+</head>
+<body>
+
+<!-- FILTRE SVG GLUANT 3D -->
+<svg style="position:absolute;width:0;height:0;pointer-events:none">
+  <defs>
+    <filter id="gooey-filter">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur" />
+      <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 19 -8" result="goo" />
+      <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+    </filter>
+  </defs>
+</svg>
+
+<!-- INTRO STYLÉE 3D GLUANTE -->
+<div id="introScreen">
+    <div class="intro-slime-top">
+        <div class="intro-slime-bar"></div>
+        <div class="intro-drip"></div>
+        <div class="intro-drip"></div>
+        <div class="intro-drip"></div>
+        <div class="intro-drip"></div>
+        <div class="intro-drip"></div>
+    </div>
+    <div class="intro-logo-box">
+        <div class="intro-glow-ring"></div>
+        <img id="logoIntro" src="" alt="GLAFRAPPE42">
+        <div class="intro-title">GLAFRAPPE42</div>
+        <div class="intro-loader"><div class="intro-loader-bar"></div></div>
+    </div>
+</div>
+
+<!-- Fonds & Effets animés 3D Verts -->
+<div class="bg-slime-grid"></div>
+<div class="radar-scan"></div>
+<div class="particles" id="particles"></div>
+
+<div id="toasts"></div>
+<div id="overlay" class="overlay" onclick="closeAllModals()"></div>
+
+<!-- Plein écran image -->
+<div id="fsModal" onclick="closeFs()">
+    <button style="position:absolute;top:20px;right:20px;background:rgba(34, 197, 94, 0.3);border-radius:50%;width:38px;height:38px;display:grid;place-items:center;color:#fff;z-index:100;border:1px solid var(--hud-border)" onclick="closeFs()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+    <div id="zoomWrap">
+        <img id="fsImg" src="" onclick="event.stopPropagation()">
+    </div>
+</div>
+
+<div class="app">
+
+<!-- HEADER AVEC ACCÈS SECRET (5 CLICS SUR LE LOGO) -->
+<header class="top hud-glass">
+    <div class="brand" onclick="handleSecretTap()" title="GLAFRAPPE42">
+        <img id="logoTop" src="" alt="Logo">
+        <div>
+            <b>GLAFRAPPE42</b>
+            <small>Qualité Premium · 42</small>
+        </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="header-slime-drips">
+        <span></span><span></span><span></span><span></span>
+    </div>
+</header>
+
+<!-- ACCUEIL -->
+<section id="home" class="page on">
+    <div class="home-container">
+        <div class="logo-animated-wrap">
+            <div class="logo-slime-aura"></div>
+            <img id="logoHero" src="" alt="Logo GLAFRAPPE42">
+        </div>
+        <div class="home-title-box">
+            <h1>GLAFRAPPE42</h1>
+            <p>Loire Connection · Premium Quality</p>
+        </div>
+        <button class="cta-big" onclick="page('shop')">
+            Accéder au catalogue
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+
+        <a href="https://t.me/catalogueledesigner" target="_blank" class="designer-capsule" onclick="vibe('medium')">
+            CRÉE PAR LE DESIGNER
+            <svg class="verified-icon" viewBox="0 0 24 24">
+                <path d="M22.5 12.5l-2.12-2.39.29-3.18-3.14-.6-1.78-2.65-2.92 1.34L10 3.68 8.22 6.33l-3.14.6.29 3.18L3.25 12.5l2.12 2.39-.29 3.18 3.14.6 1.78 2.65 2.92-1.34L14 20.32l1.78-2.65 3.14-.6-.29-3.18 2.12-2.39z"/>
+                <path d="M10.46 15.68l-3.41-3.41 1.41-1.41 2 2 5-7.07 1.62 1.15-6.62 8.74z" fill="#022c22"/>
+            </svg>
+        </a>
+    </div>
+</section>
+
+<!-- BOUTIQUE -->
+<section id="shop" class="page">
+    <div class="head">
+        <div><h2>Catalogue</h2><p id="count"></p></div>
+    </div>
+    <div class="toolbar">
+        <div class="search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 5 5"/></svg>
+            <input id="search" placeholder="Rechercher un produit..." oninput="renderShop()">
+        </div>
+        <button class="filterBtn" onclick="vibe(); openFilters()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+            Filtres
+        </button>
+    </div>
+    <div id="products" class="grid"></div>
+</section>
+
+<!-- PANIER -->
+<section id="cart" class="page">
+    <div class="panel hud-glass" style="padding:16px">
+        <h2 style="margin:5px 0 18px; text-align:center; font-size:18px; letter-spacing:1.5px; color:var(--slime-acid)">Mon Panier</h2>
+        <div id="cartList" class="cartList"></div>
+        <div id="addressBox" style="display:none; width:100%; margin-top:16px; text-align:left;">
+            <label style="font-size:11px; color:var(--slime-acid); text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; display:block; font-weight:900;">📍 Adresse de livraison</label>
+            <textarea id="clientAddress" placeholder="Ex: 12 Rue de la République, Bâtiment A, Code postal, Ville..." style="width:100%; background:rgba(2,15,6,0.75); border:1px solid var(--hud-border); border-radius:14px; padding:12px; color:#fff; min-height:70px; resize:vertical;"></textarea>
+        </div>
+        <div id="total"></div>
+        <p id="cartHint" class="text-muted" style="text-align:center; font-size:11px; margin-top:12px; display:none; font-weight: bold;">
+            Utilise le bouton ci-dessous pour finaliser ta commande.
+        </p>
+    </div>
+</section>
+
+<!-- INFORMATIONS -->
+<section id="socials" class="page">
+    <div class="panel hud-glass">
+        <h2 style="margin:5px 0 10px; font-size:18px; letter-spacing:1.5px; color:var(--slime-acid)">Informations & Horaires</h2>
+        <p class="text-muted" style="margin-bottom:16px; font-size:13px">Consulte les informations utiles de GLAFRAPPE42.</p>
+        
+        <div id="infoDisplayBox" style="width:100%; background:rgba(2,15,6,0.75); border:1px solid var(--hud-border); border-radius:16px; padding:16px; font-size:13px; line-height:1.7; white-space:pre-wrap; color:var(--text-main); min-height:110px;">
+🕰️ <b>Horaires :</b>
+
+• 12h - 00h (Dimanche à Jeudi)
+• 12h - 02h (Vendredi / Samedi)
+
+🛵 <b>Recrutement :</b>
+Poste à pourvoir en tant que livreur toujours d’actualité : <b style="color:var(--slime-acid);">200€/jour</b>
+
+Par nous, pour vous régalez la team 🎆🤩
+        </div>
+
+        <a href="https://t.me/glf42" target="_blank" class="cta cta-tg" style="margin-top:16px;" onclick="vibe('medium')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.19-.08-.05-.19-.02-.27 0l-3.8 2.39c-.56.36-1.11.53-1.63.51-.57-.02-1.67-.32-2.48-.59-.67-.22-1.2-.34-1.16-.72.02-.19.3-.39.84-.59 3.29-1.43 5.48-2.38 6.57-2.83 3.12-1.3 3.77-1.53 4.2-1.54.09 0 .31.02.43.14.1.1.13.25.14.36-.01.07-.01.16-.02.26z"/></svg>
+            Contacter @glf42
+        </a>
+        
+        <a href="https://t.me/catalogueledesigner" target="_blank" class="designer-capsule" onclick="vibe('medium')" style="margin-top:20px;">
+            CRÉE PAR LE DESIGNER
+            <svg class="verified-icon" viewBox="0 0 24 24"><path d="M22.5 12.5l-2.12-2.39.29-3.18-3.14-.6-1.78-2.65-2.92 1.34L10 3.68 8.22 6.33l-3.14.6.29 3.18L3.25 12.5l2.12 2.39-.29 3.18 3.14.6 1.78 2.65 2.92-1.34L14 20.32l1.78-2.65 3.14-.6-.29-3.18 2.12-2.39z"/><path d="M10.46 15.68l-3.41-3.41 1.41-1.41 2 2 5-7.07 1.62 1.15-6.62 8.74z" fill="#022c22"/></svg>
+        </a>
+    </div>
+</section>
+
+<!-- PROFIL -->
+<section id="profile" class="page">
+    <div class="panel hud-glass">
+        <div class="profile-wrap">
+            <div class="avatar-lg">
+                <img id="tgAvatar" src="https://raw.githubusercontent.com/miniappprem/image/bb4cff10e55e152862db6522b3b4d13a59bb4003/1420CF07-6159-42A8-822E-835EA96E861D.jpeg" alt="Avatar">
+            </div>
+            <h2 id="tgName" class="prof-name">Chargement...</h2>
+            <p id="tgId" class="prof-id">ID: ---------</p>
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    <span>Statut</span>
+                    <b id="tgPremium">Standard</b>
+                </div>
+                <div class="stat-box">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    <span>Ancienneté</span>
+                    <b id="tgAge">Calcul...</b>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+</div>
+
+<!-- MENU BAS -->
+<nav class="bottom hud-glass">
+    <button class="nav on" data-p="home" onclick="page('home')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></svg>
+        Accueil
+    </button>
+    <button class="nav" data-p="shop" onclick="page('shop')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+        Catalogue
+    </button>
+    <button class="nav cart" data-p="cart" onclick="page('cart')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+        <span id="badge" class="badge" style="position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:#ef4444;font-size:9px;font-weight:900;color:#fff">0</span>
+    </button>
+    <button class="nav" data-p="socials" onclick="page('socials')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        Infos
+    </button>
+    <button class="nav" data-p="profile" onclick="page('profile')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Profil
+    </button>
+</nav>
+
+<!-- DRAWER FILTRES -->
+<div id="filterDrawer" class="drawer">
+    <div class="drawer-header">
+        <h3>Catégories</h3>
+        <button onclick="closeAllModals()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+    </div>
+    <div id="catList"></div>
+</div>
+
+<!-- TIROIR PRODUIT -->
+<div id="productDrawer" class="drawer">
+    <div class="drawer-header">
+        <h3 style="font-size:14px; color:var(--slime-acid); text-transform:uppercase; letter-spacing:1px">Détails du produit</h3>
+        <button onclick="closeAllModals()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+    </div>
+    
+    <div id="pmMedia" class="media-carousel"></div>
+    
+    <span id="pmTag" class="tag"></span>
+    <h2 id="pmTitle" style="margin:10px 0 4px; font-size:18px; letter-spacing:0.5px; color:#fff"></h2>
+    <p id="pmDesc" style="font-size:12px; color:var(--text-muted); margin-bottom: 18px; line-height: 1.5;"></p>
+
+    <p class="section-title">Sélectionner la quantité / format</p>
+    <div id="pmVariants" class="variants-grid"></div>
+    
+    <p class="section-title">Mode de réception</p>
+    <div class="flex-row">
+        <button id="btnLivraison" class="delivery-btn active" onclick="setDelivery('Livraison')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+            Livraison
+        </button>
+        <button id="btnSurPlace" class="delivery-btn" onclick="setDelivery('Sur place')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+            Sur place
+        </button>
+    </div>
+    
+    <button class="cta cta-tg" onclick="addToCartFromModal()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        Ajouter au panier
+    </button>
+</div>
+
+<!-- =========================================================================
+     🔐 MODALE PIN SECRET & PANEL ADMIN INTÉGRÉ
+     ========================================================================= -->
+<div id="pinPromptModal" onclick="if(event.target===this) closePinPrompt()">
+    <div class="pin-box">
+        <h3><i class="fa-solid fa-shield-halved"></i> Accès Admin</h3>
+        <p>Entrez le code secret GLAFRAPPE42</p>
+        <input type="password" id="secretPinInput" class="pin-field" maxlength="6" placeholder="••••" inputmode="numeric" onkeyup="if(event.key==='Enter') verifySecretPin()">
+        <div style="display:flex; gap:8px;">
+            <button class="adm-btn-ghost" style="flex:1; justify-content:center;" onclick="closePinPrompt()">Annuler</button>
+            <button class="adm-btn" style="flex:1; justify-content:center;" onclick="verifySecretPin()">Valider</button>
+        </div>
+    </div>
+</div>
+
+<div id="adminOverlay">
+    <div class="adm-wrap">
+        <div class="adm-header">
+            <div>
+                <b><i class="fa-solid fa-sliders"></i> Admin · GLAFRAPPE42</b>
+                <div style="font-size:10px; color:var(--text-muted);">Photos, Vidéos & Prix en direct</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button class="adm-btn" onclick="openAdmForm()"><i class="fa-solid fa-plus"></i> Produit</button>
+                <button class="adm-btn-ghost" onclick="closeAdminPanel()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-bottom:14px;">
+            <input type="text" id="admSearchInput" class="adm-inp" placeholder="Rechercher un produit..." oninput="renderAdminItems()" style="flex:1;">
+            <button class="adm-btn-ghost" onclick="seedInitialMenu()" title="Importer les 9 produits de base">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Menu Base
+            </button>
+        </div>
+
+        <div id="admItemsContainer"></div>
+    </div>
+</div>
+
+<!-- FORMULAIRE AJOUT / MODIFICATION PRODUIT -->
+<div id="admFormModal" onclick="if(event.target===this) closeAdmForm()">
+    <div class="adm-sheet">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <h3 id="admFormTitle" style="margin:0; font-size:16px; color:var(--slime-acid); text-transform:uppercase;">Nouveau Produit</h3>
+            <button class="adm-btn-ghost" onclick="closeAdmForm()"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <input type="hidden" id="admEditId">
+
+        <div class="adm-grp">
+            <label>Nom du produit</label>
+            <input type="text" id="admName" class="adm-inp" placeholder="Ex: Jaune Mousseux 🧽🇲🇦">
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div class="adm-grp">
+                <label>Catégorie (Filtre)</label>
+                <input type="text" id="admCat" class="adm-inp" list="admCatList" placeholder="Hash, Weed, Festif">
+                <datalist id="admCatList">
+                    <option value="Hash">
+                    <option value="Weed">
+                    <option value="Festif">
+                </datalist>
+            </div>
+            <div class="adm-grp">
+                <label>Tag / Badge</label>
+                <input type="text" id="admTag" class="adm-inp" placeholder="Ex: Maroc 🇲🇦 · PROMO!">
+            </div>
+        </div>
+
+        <div class="adm-grp">
+            <label>Description</label>
+            <textarea id="admDesc" class="adm-inp" rows="2"></textarea>
+        </div>
+
+        <div class="adm-grp">
+            <label>Liens Photos & Vidéos (.mp4 / .mov / .jpg / .png — 1 lien par ligne)</label>
+            <textarea id="admMedia" class="adm-inp" rows="3" placeholder="Colle ici le lien direct de ta vidéo (.mp4) ou photo..." oninput="previewAdmMedia()"></textarea>
+            <div id="admMediaPreview" class="adm-preview"></div>
+        </div>
+
+        <div class="adm-grp">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <label style="margin:0;">Grammages & Prix (€)</label>
+                <button type="button" class="adm-btn-ghost" style="padding:5px 9px; font-size:10px;" onclick="addAdmVarRow('', '')">
+                    <i class="fa-solid fa-plus"></i> Tarif
+                </button>
+            </div>
+            <div id="admVarRows"></div>
+        </div>
+
+        <button class="adm-btn" style="width:100%; height:48px; justify-content:center; font-size:13px; margin-top:8px;" onclick="saveAdmProduct()">
+            <i class="fa-solid fa-check"></i> Enregistrer en direct
+        </button>
+    </div>
+</div>
+
+<script>
+// =========================================================================
+// 🔥 CONFIGURATION FIREBASE & CODE SECRET ADMIN 🔥
+// =========================================================================
+const ADMIN_SECRET_PIN = "4242"; // <-- Change ton code PIN secret ici
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDgYvpgMot0UOxv6rbQPFsXQ7n5IUiNnBA",
+  authDomain: "glafrappe-62050.firebaseapp.com",
+  projectId: "glafrappe-62050",
+  storageBucket: "glafrappe-62050.firebasestorage.app",
+  messagingSenderId: "465114837323",
+  appId: "1:465114837323:web:32c26a9b75a9810edf78ce",
+  measurementId: "G-24ZH1Z55LD"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+const CONFIG = {
+    LOGO: "https://raw.githubusercontent.com/miniappprem/image/bb4cff10e55e152862db6522b3b4d13a59bb4003/1420CF07-6159-42A8-822E-835EA96E861D.jpeg",
+    TELEGRAM_LIEN_COMMANDE: "https://t.me/glf42"
+};
+
+const DEFAULT_PRODUCTS = [
+    {
+        id: "p_jaune_mousseux",
+        n: "Jaune Mousseux 🧽🇲🇦",
+        o: "Hash",
+        t: "Maroc 🇲🇦",
+        d: "Jaune Mousseux qualité supérieure · Par nous, pour vous régalez la team 🎆🤩",
+        m: [CONFIG.LOGO],
+        v: [
+            {w: "2,5g", p: 10}, {w: "7,5g", p: 30}, {w: "13g", p: 50}, {w: "25g", p: 80},
+            {w: "50g", p: 140}, {w: "100g", p: 250}, {w: "500g", p: 1100}, {w: "1 kilo", p: 2100}
+        ]
+    },
+    {
+        id: "p_filtrez_220u",
+        n: "Filtrez 220u 🧽🔥",
+        o: "Hash",
+        t: "Filtré 220u",
+        d: "Filtrez 220u haute pureté · Par nous, pour vous régalez la team 🎆🤩",
+        m: [CONFIG.LOGO],
+        v: [
+            {w: "2,5g", p: 20}, {w: "6,5g", p: 50}, {w: "25g", p: 120}, {w: "50g", p: 200},
+            {w: "100g", p: 380}, {w: "500g", p: 1750}, {w: "1 kilo", p: 3300}
+        ]
+    },
+    {
+        id: "p_static",
+        n: "Static 🧽🥵",
+        o: "Hash",
+        t: "Static",
+        d: "Static sélection premium · Par nous, pour vous régalez la team 🎆🤩",
+        m: [CONFIG.LOGO],
+        v: [
+            {w: "2,5g", p: 20}, {w: "6,5g", p: 50}, {w: "25g", p: 120}, {w: "50g", p: 200},
+            {w: "100g", p: 380}, {w: "500g", p: 1750}, {w: "1 kilo", p: 3300}
+        ]
+    },
+    {
+        id: "p_swiss_farm",
+        n: "Swiss Farm 🧽🇺🇸🧨",
+        o: "Hash",
+        t: "Swiss Farm 🇺🇸",
+        d: "Swiss Farm sélection US · Par nous, pour vous régalez la team 🎆🤩",
+        m: [CONFIG.LOGO],
+        v: [
+            {w: "5g", p: 40}, {w: "10g", p: 70}, {w: "25g", p: 170},
+            {w: "50g", p: 300}, {w: "100g", p: 500}, {w: "1 kilo", p: 3600}
+        ]
+    },
+    {
+        id: "p_mac_11",
+        n: "Mac 11 🇳🇱🍀",
+        o: "Weed",
+        t: "Holland 🇳🇱 · PROMO!",
+        d: "Mac 11 NL · Tarifs PROMO disponibles sur les grosses quantités !",
+        m: [CONFIG.LOGO],
+        v: [
+            {w: "3g", p: 20}, {w: "9g", p: 50}, {w: "50g (PROMO!)", p: 200},
+            {w: "100g (PROMO!)", p: 350}, {w: "500g (PROMO!)", p: 1600}, {w: "1 kilo (PROMO!)", p: 2900}
+        ]
+    },
+    {
+        id: "p_cali",
+        n: "Cali 🇺🇸🍀 (PROMO!)",
+        o: "Weed",
+        t: "Cali 🇺🇸 · PROMO!",
+        d: "Cali US en PROMO · Par nous, pour vous régalez la team 🎆🤩",
+        m: [CONFIG.LOGO],
+        v: [
+            {w: "2g", p: 20}, {w: "6g", p: 50}, {w: "25g", p: 200}, {w: "50g", p: 380},
+            {w: "100g", p: 550}, {w: "500g", p: 2200}, {w: "1 kilo", p: 4000}
+        ]
+    },
+    {
+        id: "p_coco",
+        n: "Coco ❄️⛷️",
+        o: "Festif",
+        t: "Premium · PROMO!",
+        d: "Coco qualité pure · Tarifs PROMO dès 5g !",
+        m: [CONFIG.LOGO],
+        v: [
+            {w: "0,5g", p: 30}, {w: "1g", p: 50}, {w: "5g (PROMO!)", p: 200},
+            {w: "10g (PROMO!)", p: 300}, {w: "20g (PROMO!)", p: 550}, {w: "50g (PROMO!)", p: 1400},
+            {w: "100g (PROMO!)", p: 2600}, {w: "500g (PROMO!)", p: 12500}, {w: "1000g (PROMO!)", p: 23500}
+        ]
+    },
+    {
+        id: "p_ketamine",
+        n: "Ketamine 🤯",
+        o: "Festif",
+        t: "Sélection",
+        d: "Ketamine · Par nous, pour vous régalez la team 🎆🤩",
+        m: [CONFIG.LOGO],
+        v: [
+            {w: "1g", p: 30}, {w: "5g", p: 120}, {w: "10g", p: 200}
+        ]
+    },
+    {
+        id: "p_ecstasi",
+        n: "Ecstasi (taz) 🍭🍬",
+        o: "Festif",
+        t: "Taz",
+        d: "Ecstasi (taz) · Par nous, pour vous régalez la team 🎆🤩",
+        m: [CONFIG.LOGO],
+        v: [
+            {w: "1 taz", p: 10}, {w: "10 taz", p: 50}, {w: "100 taz", p: 300}
+        ]
+    }
+];
+
+let products = [...DEFAULT_PRODUCTS];
+let cart = JSON.parse(localStorage.getItem("glafrappe42-cart")) || []; 
+let currentProduct = null;
+let selectedVariant = null;
+let selectedDelivery = "Livraison";
+let activeFilter = "";
+let orderSum = 0;
+
+const tg = window.Telegram.WebApp;
+const FALLBACK_IMG = CONFIG.LOGO;
+
+function init() {
+    document.getElementById('logoIntro').src = CONFIG.LOGO;
+    document.getElementById('logoTop').src = CONFIG.LOGO;
+    document.getElementById('logoHero').src = CONFIG.LOGO;
+
+    setTimeout(() => {
+        const intro = document.getElementById('introScreen');
+        if (intro) {
+            intro.classList.add('hide');
+            setTimeout(() => intro.remove(), 750);
+        }
+    }, 2300);
+
+    createParticles();
+    listenToFirebaseProducts();
+    renderShop();
+    renderCart();
+    updateBadge();
+    initTelegramApp();
+}
+
+function listenToFirebaseProducts() {
+    db.collection("products").onSnapshot((snapshot) => {
+        if (!snapshot.empty) {
+            const loaded = [];
+            snapshot.forEach((doc) => {
+                const data = doc.data();
+                loaded.push({
+                    id: doc.id,
+                    n: data.n || data.name || "Produit",
+                    o: data.o || data.category || "Menu",
+                    t: data.t || data.tag || "Sélection",
+                    d: data.d || data.description || "Qualité supérieure GLAFRAPPE42.",
+                    m: Array.isArray(data.m) && data.m.length ? data.m : (data.media ? [data.media] : [CONFIG.LOGO]),
+                    v: Array.isArray(data.v) && data.v.length ? data.v : [{w: "1u", p: Number(data.price) || 0}]
+                });
+            });
+            products = loaded;
+            renderShop();
+            if (document.getElementById("adminOverlay").classList.contains("open")) {
+                renderAdminItems();
+            }
+        }
+    }, (error) => {
+        console.warn("Firestore en attente :", error);
+    });
+}
+
+function createParticles() {
+    const container = document.getElementById('particles');
+    for(let i=0; i<24; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        const size = (4 + Math.random() * 8) + 'px';
+        p.style.width = size;
+        p.style.height = size;
+        p.style.left = Math.random() * 100 + 'vw';
+        p.style.animationDuration = (5 + Math.random() * 6) + 's';
+        p.style.animationDelay = (Math.random() * 5) + 's';
+        container.appendChild(p);
+    }
+}
+
+function isVideo(url) {
+    if (!url) return false;
+    let u = url.toLowerCase().split('?')[0];
+    return u.match(/\.(mp4|webm|ogg|mov|mkv|avi|m4v)$/) || url.toLowerCase().includes("video") || url.startsWith("data:video");
+}
+
+function vibe(style = 'light') {
+    if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred(style);
+}
+
+function initTelegramApp() {
+    tg.ready();
+    tg.expand(); 
+    tg.MainButton.color = "#22c55e";
+    tg.MainButton.textColor = "#022c22";
+    
+    Telegram.WebApp.onEvent('mainButtonClicked', function() {
+        vibe('heavy');
+        processOrder();
+    });
+
+    let userName = "Visiteur";
+    if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+        let user = tg.initDataUnsafe.user;
+        userName = user.first_name;
+        if(user.last_name) userName += " " + user.last_name;
+        
+        document.getElementById("tgName").innerText = userName;
+        document.getElementById("tgId").innerText = "ID: " + user.id;
+        if(user.photo_url) document.getElementById("tgAvatar").src = user.photo_url;
+        if(user.is_premium) {
+            document.getElementById("tgPremium").innerText = "Premium";
+            document.getElementById("tgPremium").style.color = "var(--slime-acid)";
+        }
+        let idStr = user.id.toString();
+        document.getElementById("tgAge").innerText = (idStr.length <= 8) ? "Très Ancien" : (idStr.length === 9 ? "Ancien" : "Récent");
+    }
+    setTimeout(() => { showToast(`Bienvenue chez GLAFRAPPE42 !`); vibe('medium'); }, 2500);
+}
+
+function page(id) {
+    vibe();
+    document.querySelectorAll(".page").forEach(x => x.classList.remove("on"));
+    document.getElementById(id).classList.add("on");
+    document.querySelectorAll(".nav").forEach(x => x.classList.toggle("on", x.dataset.p == id));
+    if(id == "shop") renderShop();
+    if(id == "cart") renderCart();
+    window.scrollTo(0,0);
+
+    if(id === "cart" && cart.length > 0) {
+        tg.MainButton.setText(`COMMANDER (${orderSum.toFixed(2)}€)`);
+        tg.MainButton.show();
+    } else {
+        tg.MainButton.hide();
+    }
+}
+
+function showToast(msg) {
+    const tc = document.getElementById("toasts");
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#022c22" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg> ${msg}`;
+    tc.appendChild(t);
+    setTimeout(() => t.classList.add("show"), 10);
+    setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 300); }, 3000);
+}
+
+function closeAllModals() {
+    vibe();
+    document.getElementById("overlay").classList.remove("open");
+    ["filterDrawer", "productDrawer"].forEach(id => {
+        if(document.getElementById(id)) document.getElementById(id).classList.remove("open");
+    });
+}
+
+function openFilters() {
+    document.getElementById("overlay").classList.add("open");
+    document.getElementById("filterDrawer").classList.add("open");
+    let origins = [...new Set(products.map(x=>x.o))].sort();
+    let html = `<button class="cat-btn ${activeFilter===''?'active':''}" onclick="applyFilter('')">Tous</button>`;
+    origins.forEach(o => {
+        html += `<button class="cat-btn ${activeFilter===o?'active':''}" onclick="applyFilter('${o}')">${o}</button>`;
+    });
+    document.getElementById("catList").innerHTML = html;
+}
+function applyFilter(cat) { activeFilter = cat; closeAllModals(); renderShop(); }
+
+function renderShop() {
+    let q = document.getElementById('search').value.toLowerCase().trim();
+    let a = products.filter(x => (!q || (x.n+" "+x.o+" "+x.t).toLowerCase().includes(q)) && (!activeFilter || x.o === activeFilter));
+    document.getElementById("products").innerHTML = a.length ? a.map(buildProductCard).join("") : `<div class="panel hud-glass" style="grid-column:1/-1;text-align:center">Aucun produit trouvé.</div>`;
+    document.getElementById("count").textContent = `${a.length} PRODUITS`;
+}
+
+function buildProductCard(p) {
+    let minPrice = p.v && p.v.length > 0 ? Math.min(...p.v.map(v => v.p)) : 0;
+    let firstMedia = (p.m && p.m.length > 0 && p.m[0]) ? p.m[0] : FALLBACK_IMG;
+    let mediaHtml = isVideo(firstMedia) 
+        ? `<video src="${firstMedia}" autoplay loop muted playsinline webkit-playsinline disablePictureInPicture></video><div class="vid-icon"><i class="fa-solid fa-play"></i> VIDÉO</div>`
+        : `<img src="${firstMedia}" onerror="this.src='${FALLBACK_IMG}'">`;
+
+    return `<article class="card hud-glass" onclick="openProduct('${p.id}')"><div class="thumb">${mediaHtml}</div><span class="tag">${p.t}</span><h3>${p.n}</h3><div class="price">${minPrice.toFixed(2)}€</div></article>`;
+}
+
+function openProduct(id) {
+    vibe();
+    currentProduct = products.find(x => String(x.id) === String(id));
+    if(!currentProduct) return;
+    selectedVariant = currentProduct.v[0];
+    selectedDelivery = "Livraison";
+    
+    let mediaContainer = document.getElementById("pmMedia");
+    mediaContainer.innerHTML = currentProduct.m.map(url => {
+        let cleanUrl = url ? url.trim() : FALLBACK_IMG;
+        if(isVideo(cleanUrl)) return `<video class="media-item" src="${cleanUrl}" autoplay loop muted controls playsinline webkit-playsinline disablePictureInPicture preload="auto"></video>`;
+        return `<img class="media-item" src="${cleanUrl}" onerror="this.src='${FALLBACK_IMG}'" onclick="openFs('${cleanUrl}')" style="cursor:zoom-in">`;
+    }).join("");
+    
+    document.getElementById("pmTitle").innerText = currentProduct.n;
+    document.getElementById("pmTag").innerText = currentProduct.t + " · " + currentProduct.o;
+    document.getElementById("pmDesc").innerText = currentProduct.d || "Aucune description fournie.";
+    
+    renderVariants(); updateDeliveryUI();
+    document.getElementById("overlay").classList.add("open");
+    document.getElementById("productDrawer").classList.add("open");
+}
+
+function openFs(url) {
+    vibe('heavy');
+    document.getElementById("fsModal").style.display = "block";
+    document.getElementById("fsImg").src = url;
+}
+
+function closeFs() { vibe(); document.getElementById("fsModal").style.display = "none"; }
+
+function renderVariants() {
+    document.getElementById("pmVariants").innerHTML = currentProduct.v.map((v, i) => `
+        <button class="variant-btn ${v === selectedVariant ? 'active' : ''}" onclick="vibe(); setVariant(${i})">
+            <span>${v.w}</span><b>${Number(v.p).toFixed(2)}€</b>
+        </button>`).join("");
+}
+function setVariant(i) { selectedVariant = currentProduct.v[i]; renderVariants(); }
+
+function setDelivery(type) { vibe(); selectedDelivery = type; updateDeliveryUI(); }
+function updateDeliveryUI() {
+    document.getElementById('btnLivraison').classList.toggle('active', selectedDelivery === 'Livraison');
+    document.getElementById('btnSurPlace').classList.toggle('active', selectedDelivery === 'Sur place');
+}
+
+function addToCartFromModal() {
+    vibe('heavy');
+    let firstMedia = (currentProduct.m && currentProduct.m.length > 0) ? currentProduct.m[0] : FALLBACK_IMG;
+    let existing = cart.find(x => x.id === currentProduct.id && x.w === selectedVariant.w && x.delivery === selectedDelivery);
+    if(existing) existing.qty += 1;
+    else cart.push({ id: currentProduct.id, name: currentProduct.n, m: firstMedia, w: selectedVariant.w, p: Number(selectedVariant.p), delivery: selectedDelivery, qty: 1 });
+    localStorage.setItem("glafrappe42-cart", JSON.stringify(cart));
+    updateBadge(); closeAllModals(); showToast(`${currentProduct.n} ajouté au panier`);
+}
+
+function updateBadge() { document.getElementById("badge").innerText = cart.reduce((s, i) => s + i.qty, 0); }
+function updateQty(index, delta) {
+    vibe();
+    cart[index].qty += delta;
+    if(cart[index].qty <= 0) cart.splice(index, 1);
+    localStorage.setItem("glafrappe42-cart", JSON.stringify(cart));
+    renderCart(); updateBadge();
+}
+
+function renderCart() {
+    const list = document.getElementById("cartList");
+    const totDiv = document.getElementById("total");
+    const hint = document.getElementById("cartHint");
+    const addressBox = document.getElementById("addressBox");
+    
+    if(!cart.length) {
+        list.innerHTML = `<p class="text-muted" style="text-align:center; padding:30px 0">Ton panier est vide.</p>`;
+        totDiv.innerHTML = ""; hint.style.display = "none"; addressBox.style.display = "none";
+        if(document.getElementById("cart").classList.contains("on")) tg.MainButton.hide();
+        return;
+    }
+    
+    orderSum = 0;
+    let hasDelivery = false;
+
+    list.innerHTML = cart.map((item, i) => {
+        orderSum += item.p * item.qty;
+        if(item.delivery === 'Livraison') hasDelivery = true;
+
+        let mediaHtml = isVideo(item.m) ? `<video src="${item.m}" autoplay loop muted playsinline></video>` : `<img src="${item.m}" onerror="this.src='${FALLBACK_IMG}'">`;
+        return `
+        <div class="row">
+            ${mediaHtml}
+            <div>
+                <h3>${item.name}</h3>
+                <span class="text-muted" style="font-size:11px">${item.w} · ${item.delivery}</span>
+                <div style="color:var(--slime-acid); font-weight:900; margin-top:3px">${item.p.toFixed(2)}€</div>
+            </div>
+            <div class="controls" style="display:flex; align-items:center;">
+                <button class="ico" style="width:28px;height:28px;background:rgba(2,15,6,0.8);border-radius:8px;border:1px solid var(--hud-border);color:#fff" onclick="updateQty(${i}, -1)">-</button>
+                <b style="padding:0 8px; font-size:14px">${item.qty}</b>
+                <button class="ico" style="width:28px;height:28px;background:rgba(2,15,6,0.8);border-radius:8px;border:1px solid var(--hud-border);color:#fff" onclick="updateQty(${i}, 1)">+</button>
+            </div>
+        </div>`;
+    }).join("");
+    
+    addressBox.style.display = hasDelivery ? "block" : "none";
+
+    totDiv.innerHTML = `
+        <div class="total"><span>Total Net</span><b>${orderSum.toFixed(2)}€</b></div>
+        <button class="cta cta-tg" onclick="processOrder()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.19-.08-.05-.19-.02-.27 0l-3.8 2.39c-.56.36-1.11.53-1.63.51-.57-.02-1.67-.32-2.48-.59-.67-.22-1.2-.34-1.16-.72.02-.19.3-.39.84-.59 3.29-1.43 5.48-2.38 6.57-2.83 3.12-1.3 3.77-1.53 4.2-1.54.09 0 .31.02.43.14.1.1.13.25.14.36-.01.07-.01.16-.02.26z"/></svg>
+            Valider ma commande
+        </button>
+    `;
+    hint.style.display = "block";
+
+    if(document.getElementById("cart").classList.contains("on")) {
+        tg.MainButton.setText(`COMMANDER (${orderSum.toFixed(2)}€)`);
+        tg.MainButton.show();
+    }
+}
+
+function processOrder() {
+    if(!cart.length) return;
+    let hasDelivery = cart.some(i => i.delivery === 'Livraison');
+    let clientAddress = document.getElementById("clientAddress").value.trim();
+
+    if(hasDelivery && clientAddress === "") {
+        vibe('heavy');
+        showToast("⚠️ Veuillez saisir votre adresse !");
+        document.getElementById("clientAddress").focus();
+        return;
+    }
+
+    let clientName = document.getElementById("tgName").innerText;
+    let clientId = document.getElementById("tgId").innerText;
+    
+    let txt = "• NOUVELLE COMMANDE GLAFRAPPE42 •\n\n";
+    txt += `👤 Client : ${clientName} (${clientId})\n`;
+    if(hasDelivery) txt += `📍 Adresse : ${clientAddress}\n`;
+    txt += `━━━━━━━━━━━━━━━━━━━━\n\n`;
+    
+    cart.forEach(item => {
+        let t = item.p * item.qty;
+        txt += `- ${item.qty}x ${item.name} (${item.w}) | ${item.delivery} | ${t.toFixed(2)}€\n`;
+    });
+    
+    txt += `\n*TOTAL NET : ${orderSum.toFixed(2)}€*`;
+    txt = encodeURIComponent(txt);
+    tg.openTelegramLink(`${CONFIG.TELEGRAM_LIEN_COMMANDE}?text=${txt}`);
+}
+
+// =========================================================================
+// 🔐 LOGIQUE DU PANEL ADMIN CACHÉ (5 CLICS SUR LE LOGO EN HAUT)
+// =========================================================================
+let tapCount = 0;
+let tapTimer = null;
+
+function handleSecretTap() {
+    tapCount++;
+    clearTimeout(tapTimer);
+    if (tapCount >= 5) {
+        tapCount = 0;
+        vibe('heavy');
+        if (sessionStorage.getItem("glf42_unlocked") === "1") {
+            openAdminPanel();
+        } else {
+            document.getElementById("secretPinInput").value = "";
+            document.getElementById("pinPromptModal").classList.add("open");
+            setTimeout(() => document.getElementById("secretPinInput").focus(), 100);
+        }
+    } else {
+        tapTimer = setTimeout(() => { tapCount = 0; }, 1500);
+    }
+}
+
+function closePinPrompt() {
+    document.getElementById("pinPromptModal").classList.remove("open");
+}
+
+function verifySecretPin() {
+    const pin = document.getElementById("secretPinInput").value.trim();
+    if (pin === ADMIN_SECRET_PIN) {
+        sessionStorage.setItem("glf42_unlocked", "1");
+        closePinPrompt();
+        openAdminPanel();
+        showToast("Mode Admin activé !");
+    } else {
+        vibe('heavy');
+        showToast("❌ Code PIN incorrect");
+        document.getElementById("secretPinInput").value = "";
+    }
+}
+
+function openAdminPanel() {
+    document.getElementById("adminOverlay").classList.add("open");
+    renderAdminItems();
+}
+
+function closeAdminPanel() {
+    document.getElementById("adminOverlay").classList.remove("open");
+}
+
+function renderAdminItems() {
+    const q = (document.getElementById("admSearchInput").value || "").toLowerCase().trim();
+    const box = document.getElementById("admItemsContainer");
+    const filtered = products.filter(p => !q || (p.n + " " + p.o + " " + p.t).toLowerCase().includes(q));
+
+    box.innerHTML = filtered.map(p => {
+        const firstUrl = (Array.isArray(p.m) && p.m[0]) ? p.m[0] : CONFIG.LOGO;
+        const thumb = isVideo(firstUrl)
+            ? `<video src="${firstUrl}" muted loop autoplay playsinline></video>`
+            : `<img src="${firstUrl}" onerror="this.src='${CONFIG.LOGO}'">`;
+        const pricesStr = Array.isArray(p.v) ? p.v.map(x => `${x.w}: ${x.p}€`).join(" · ") : "";
+
+        return `
+        <div class="adm-item">
+            <div class="adm-thumb">${thumb}</div>
+            <div class="adm-info">
+                <h4>${p.n}</h4>
+                <small style="color:var(--slime-acid); font-weight:700;">${p.o} · ${p.t}</small>
+                <small>${pricesStr}</small>
+            </div>
+            <div style="display:flex; gap:6px;">
+                <button class="adm-btn-ghost" onclick="openAdmForm('${p.id}')"><i class="fa-solid fa-pen"></i></button>
+                <button class="adm-btn-danger" onclick="deleteAdmProduct('${p.id}', '${(p.n||'').replace(/'/g, "\\'")}')"><i class="fa-solid fa-trash"></i></button>
+            </div>
+        </div>`;
+    }).join("");
+}
+
+function openAdmForm(id = null) {
+    const rowsBox = document.getElementById("admVarRows");
+    rowsBox.innerHTML = "";
+
+    if (id) {
+        const p = products.find(x => x.id === id);
+        if (!p) return;
+        document.getElementById("admFormTitle").innerText = "Modifier le produit";
+        document.getElementById("admEditId").value = p.id;
+        document.getElementById("admName").value = p.n || "";
+        document.getElementById("admCat").value = p.o || "";
+        document.getElementById("admTag").value = p.t || "";
+        document.getElementById("admDesc").value = p.d || "";
+        document.getElementById("admMedia").value = Array.isArray(p.m) ? p.m.join("\n") : "";
+        (p.v || []).forEach(v => addAdmVarRow(v.w, v.p));
+    } else {
+        document.getElementById("admFormTitle").innerText = "Nouveau Produit";
+        document.getElementById("admEditId").value = "";
+        document.getElementById("admName").value = "";
+        document.getElementById("admCat").value = "Hash";
+        document.getElementById("admTag").value = "Sélection";
+        document.getElementById("admDesc").value = "Qualité supérieure · Par nous, pour vous régalez la team 🎆🤩";
+        document.getElementById("admMedia").value = CONFIG.LOGO;
+        addAdmVarRow("2,5g", "20");
+        addAdmVarRow("5g", "40");
+    }
+
+    previewAdmMedia();
+    document.getElementById("admFormModal").classList.add("open");
+}
+
+function closeAdmForm() {
+    document.getElementById("admFormModal").classList.remove("open");
+}
+
+function addAdmVarRow(w = "", p = "") {
+    const div = document.createElement("div");
+    div.className = "adm-var-row";
+    div.innerHTML = `
+        <input type="text" class="v-w" placeholder="Grammage (ex: 5g)" value="${w}">
+        <input type="number" step="0.01" class="v-p" placeholder="Prix €" value="${p}">
+        <button type="button" class="adm-btn-danger" style="padding:0; display:grid; place-items:center;" onclick="this.parentElement.remove()">
+            <i class="fa-solid fa-xmark"></i>
+        </button>`;
+    document.getElementById("admVarRows").appendChild(div);
+}
+
+function previewAdmMedia() {
+    const urls = document.getElementById("admMedia").value.split("\n").map(u => u.trim()).filter(Boolean);
+    const box = document.getElementById("admMediaPreview");
+    box.innerHTML = urls.map(u => isVideo(u)
+        ? `<video src="${u}" muted loop autoplay playsinline></video>`
+        : `<img src="${u}" onerror="this.style.opacity='0.3'">`
+    ).join("");
+}
+
+async function saveAdmProduct() {
+    const id = document.getElementById("admEditId").value.trim();
+    const n = document.getElementById("admName").value.trim();
+    const o = document.getElementById("admCat").value.trim() || "Menu";
+    const t = document.getElementById("admTag").value.trim() || "Sélection";
+    const d = document.getElementById("admDesc").value.trim();
+    const m = document.getElementById("admMedia").value.split("\n").map(u => u.trim()).filter(Boolean);
+
+    if (!n) { showToast("⚠️ Indique un nom"); return; }
+
+    const v = [];
+    document.querySelectorAll("#admVarRows .adm-var-row").forEach(row => {
+        const w = row.querySelector(".v-w").value.trim();
+        const p = parseFloat(row.querySelector(".v-p").value);
+        if (w && !isNaN(p)) v.push({ w, p });
+    });
+
+    if (!v.length) { showToast("⚠️ Ajoute au moins 1 tarif"); return; }
+
+    const payload = {
+        n, o, t, d,
+        m: m.length ? m : [CONFIG.LOGO],
+        v,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+
+    try {
+        if (id) {
+            await db.collection("products").doc(id).set(payload, { merge: true });
+            showToast("✅ Produit modifié !");
+        } else {
+            await db.collection("products").add(payload);
+            showToast("✅ Produit ajouté !");
+        }
+        closeAdmForm();
+    } catch (e) {
+        showToast("❌ Erreur Firebase (vérifie les règles)");
+        console.error(e);
+    }
+}
+
+async function deleteAdmProduct(id, name) {
+    if (!confirm(`Supprimer "${name}" ?`)) return;
+    try {
+        await db.collection("products").doc(id).delete();
+        showToast("🗑️ Produit supprimé");
+    } catch (e) {
+        showToast("❌ Erreur suppression");
+    }
+}
+
+async function seedInitialMenu() {
+    if (!confirm("Envoyer tout le menu GLAFRAPPE42 dans Firebase ?")) return;
+    try {
+        const batch = db.batch();
+        DEFAULT_PRODUCTS.forEach(item => {
+            const ref = db.collection("products").doc(item.id);
+            batch.set(ref, { n: item.n, o: item.o, t: item.t, d: item.d, m: item.m, v: item.v });
+        });
+        await batch.commit();
+        showToast("🚀 Menu importé dans Firebase !");
+    } catch (e) {
+        showToast("❌ Erreur import Firebase");
+    }
+}
+
+window.onload = init;
+</script>
+</body>
+</html>
