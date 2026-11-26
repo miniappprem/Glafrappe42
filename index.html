@@ -1324,19 +1324,51 @@ function processOrder() {
     let clientName = document.getElementById("tgName").innerText;
     let clientId = document.getElementById("tgId").innerText;
     
-    let txt = "• NOUVELLE COMMANDE GLAFRAPPE42 •\n\n";
-    txt += `👤 Client : ${clientName} (${clientId})\n`;
-    if(hasDelivery) txt += `📍 Adresse : ${clientAddress}\n`;
-    txt += `━━━━━━━━━━━━━━━━━━━━\n\n`;
+    let rawTxt = "• NOUVELLE COMMANDE GLAFRAPPE42 •\n\n";
+    rawTxt += `👤 Client : ${clientName} (${clientId})\n`;
+    if(hasDelivery) rawTxt += `📍 Adresse : ${clientAddress}\n`;
+    rawTxt += `━━━━━━━━━━━━━━━━━━━━\n\n`;
     
     cart.forEach(item => {
         let t = item.p * item.qty;
-        txt += `- ${item.qty}x ${item.name} (${item.w}) | ${item.delivery} | ${t.toFixed(2)}€\n`;
+        rawTxt += `- ${item.qty}x ${item.name} (${item.w}) | ${item.delivery} | ${t.toFixed(2)}€\n`;
     });
     
-    txt += `\n*TOTAL NET : ${orderSum.toFixed(2)}€*`;
-    txt = encodeURIComponent(txt);
-    tg.openTelegramLink(`${CONFIG.TELEGRAM_LIEN_COMMANDE}?text=${txt}`);
+    rawTxt += `\nTOTAL NET : ${orderSum.toFixed(2)}€`;
+
+    // 1. Copie automatique du récapitulatif dans le presse-papiers (sécurité anti-blocage Telegram)
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(rawTxt).catch(() => {});
+    } else {
+        const tempArea = document.createElement("textarea");
+        tempArea.value = rawTxt;
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        document.execCommand("copy");
+        document.body.removeChild(tempArea);
+    }
+
+    showToast("📋 Récapitulatif copié ! Ouverture de @glf42...");
+
+    const encodedTxt = encodeURIComponent(rawTxt);
+    const username = CONFIG.TELEGRAM_LIEN_COMMANDE.replace("https://t.me/", "").replace("@", "").trim();
+    const tgDeepLink = `tg://resolve?domain=${username}&text=${encodedTxt}`;
+    const webLink = `https://t.me/${username}?text=${encodedTxt}`;
+
+    // 2. Ouverture compatible Mini App + Navigateur mobile/PC
+    setTimeout(() => {
+        if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) {
+            window.location.href = tgDeepLink;
+            setTimeout(() => {
+                tg.openTelegramLink(webLink);
+            }, 350);
+        } else {
+            window.location.href = tgDeepLink;
+            setTimeout(() => {
+                window.open(webLink, "_blank");
+            }, 500);
+        }
+    }, 250);
 }
 
 // =========================================================================
